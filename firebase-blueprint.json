@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User's financial profile and settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "fullName": { "type": "string" },
+        "monthlyIncome": { "type": "number" },
+        "incomeType": { "type": "string", "enum": ["salary", "business", "remittance", "other"] },
+        "fixedExpenses": { "type": "number" },
+        "financialGoal": { "type": "string", "enum": ["saving", "business", "emergency_fund", "investment"] },
+        "language": { "type": "string", "enum": ["en", "bn"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "monthlyIncome", "incomeType"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Income or expense record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "isWant": { "type": "boolean" },
+        "date": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "type", "category", "date"]
+    },
+    "Advice": {
+      "title": "Financial Advice",
+      "description": "AI-generated financial advice per user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "prompt": { "type": "string" },
+        "response": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "response", "createdAt"]
+    },
+    "OfferEvent": {
+      "title": "Offer Event",
+      "description": "Tracking impressions and clicks on offers",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "offerId": { "type": "string" },
+        "partnerName": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["impression", "click", "conversion"] },
+        "revenue": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "offerId", "eventType", "timestamp"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "User income and expense records"
+    },
+    "advice/{adviceId}": {
+      "schema": "Advice",
+      "description": "History of AI financial advice"
+    },
+    "offer_events/{eventId}": {
+      "schema": "OfferEvent",
+      "description": "Tracking logs for partnership monetization"
+    }
+  }
+}

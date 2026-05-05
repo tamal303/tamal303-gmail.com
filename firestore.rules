@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- User Profile Rules ---
+    function isValidUser(data) {
+      return data.uid == request.auth.uid
+        && data.monthlyIncome is number && data.monthlyIncome >= 0
+        && data.incomeType in ['salary', 'business', 'remittance', 'other']
+        && (data.fixedExpenses == null || data.fixedExpenses is number)
+        && (data.financialGoal == null || data.financialGoal in ['saving', 'business', 'emergency_fund', 'investment'])
+        && data.keys().hasAll(['uid', 'monthlyIncome', 'incomeType'])
+        && data.keys().size() >= 3;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) 
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // --- Transaction Rules ---
+    function isValidTransaction(data) {
+      return data.userId == request.auth.uid
+        && data.amount is number
+        && data.type in ['income', 'expense']
+        && data.category is string && data.category.size() <= 100
+        && (data.type == 'income' || data.isWant is bool)
+        && (data.intent == null || data.intent is map)
+        && data.date is string
+        && data.keys().hasAll(['userId', 'amount', 'type', 'category', 'date'])
+        && data.keys().size() >= 5;
+    }
+
+    match /transactions/{transactionId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidTransaction(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // --- Advice Rules ---
+    function isValidAdvice(data) {
+      return data.userId == request.auth.uid
+        && data.response is string && data.response.size() <= 5000
+        && data.keys().hasAll(['userId', 'response', 'createdAt'])
+        && data.keys().size() >= 3;
+    }
+
+    match /advice/{adviceId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidAdvice(request.resource.data);
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // --- Offer Event Rules ---
+    function isValidOfferEvent(data) {
+      return data.userId == request.auth.uid
+        && data.offerId is string && data.offerId.size() <= 128
+        && data.partnerName is string && data.partnerName.size() <= 128
+        && data.eventType in ['impression', 'click', 'conversion']
+        && data.revenue is number
+        && data.keys().hasAll(['userId', 'offerId', 'partnerName', 'eventType', 'revenue', 'timestamp'])
+        && data.keys().size() == 6;
+    }
+
+    match /offer_events/{eventId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidOfferEvent(request.resource.data) && request.resource.data.timestamp == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
